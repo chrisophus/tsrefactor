@@ -86,6 +86,15 @@ npm run lint      # eslint; --fix is `npm run lint:fix`
 npm run knip      # unused files, exports, dependencies
 ```
 
+The git hooks in `.githooks` run these before the code leaves your machine.
+`pre-commit` runs ESLint on the staged TypeScript and JavaScript files (the
+staged copy) and checks that staged shell scripts parse, in a few seconds.
+`pre-push` runs typecheck, lint, knip and the tests, the same as `npm run check`
+in CI, when the pushed commits change anything but docs, CI or `.sandbox/`
+files (about half a minute). Turn them on with
+`git config core.hooksPath .githooks`. Sandbox Studio runs the same two hooks
+as its checks (`.sandbox/sandbox.yaml`).
+
 Linting follows the same division this repository recommends for Go: nothing
 here re-implements a check an off-the-shelf linter already does. ESLint carries
 the type-aware rules (typescript-eslint's strict type-checked set), the size and
