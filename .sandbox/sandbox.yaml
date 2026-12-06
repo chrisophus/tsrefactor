@@ -21,9 +21,8 @@ agent:
     - "node --test*"
 
 checks:
-  - { name: Typecheck, run: .sandbox/check.sh, args: [typecheck], timeout: 5m }
-  - { name: Lint, run: .sandbox/check.sh, args: [lint], timeout: 5m }
-  - { name: Tests, run: .sandbox/check.sh, args: [test], timeout: 10m }
+  hooks: .githooks                 # pre-commit and pre-push, as a person runs them (sandbox-studio docs/manifest.md, "Git hooks as checks"); CI runs npm run check
+  timeout: { pre-commit: 2m, pre-push: 10m }
 
 host:
   commands: [node, npm, git]
