@@ -116,9 +116,18 @@ function addIndirectTestSites(b: Builder, sites: readonly UseSite[]): void {
   }
   const order: Group[] = [];
   const byKey = new Map<string, Group>();
+  // A test the direct walk already emitted is not sent again: it reaches the
+  // change directly, which says more than the second hop does, and the second
+  // copy is the same body. Matched by where the block sits, not by its name:
+  // two tests in one file can share a title, and one reaching the change
+  // directly must not hide the other.
+  const span = (rel: string, start: number, end: number) => `${rel}:${String(start)}-${String(end)}`;
+  const direct = new Set(
+    b.exps.filter((e) => e.role === "test").map((e) => span(e.file ?? "", e.startLine ?? 0, e.endLine ?? 0)),
+  );
   for (const s of sites) {
     const encl = b.enclosingAt(s.rel, s.line);
-    if (!encl || b.decls.some((c) => c.key === encl.key)) {
+    if (!encl || b.decls.some((c) => c.key === encl.key) || direct.has(span(encl.rel, encl.start, encl.end))) {
       continue;
     }
     let g = byKey.get(encl.key);

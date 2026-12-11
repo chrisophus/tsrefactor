@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Redline reviews include the stated intent, evidence, confirmations and unknowns again.
 
+### Fixed
+- A test that calls a changed symbol and also one of its callers is emitted once
+  under the test role, as a direct test, rather than a second time with `hop: "2"`.
+
 ## [0.1.0] - 2026-09-17
 
 First release. A TypeScript context provider for redline, mirroring gorefactor's
