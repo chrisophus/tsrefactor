@@ -263,6 +263,30 @@ test("a test reaching the change directly is not repeated at the second hop", (t
   );
 });
 
+// The test above, with the two tests sharing a title. Only the one that names
+// total reaches the change directly; the other reaches it through bill and must
+// still be reported at the second hop rather than hidden behind its namesake.
+test("a test sharing a title with a direct test is still reported at the second hop", (t) => {
+  const env = run(t, (dir) => {
+    writeFile(dir, "web/src/bill.ts", 'import { total } from "./store";\n\nexport function bill(c: number): number {\n  return total(c);\n}\n');
+    writeFile(
+      dir,
+      "web/src/bill.test.ts",
+      'import { total } from "./store";\nimport { bill } from "./bill";\n\ntest("works", () => {\n  if (total(1) !== 1) throw new Error("total");\n});\n\ntest("works", () => {\n  if (bill(1) !== 1) throw new Error("bill");\n});\n',
+    );
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "bill");
+    edit(dir, "web/src/store.ts", "export const total = (cents: Money): Money => cents;", "export const total = (cents: Money): Money => cents * 1;");
+  });
+  assert.deepEqual(
+    role(env, "test").map((e) => [e.symbol, e.startLine, e.details?.["hop"]]),
+    [
+      ["works", 4, undefined],
+      ["works", 8, "2"],
+    ],
+  );
+});
+
 // A TypeScript project usually has JavaScript in it: a config, a script, a file
 // nobody has converted. Those were classified "other" and resolved by nobody,
 // which reads to the consumer as a file no provider could speak for rather than
