@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 
 import { build } from "../src/build.ts";
 import { validate, type Envelope, type Expansion } from "../src/envelope.ts";
-import { fixtureRepo, removeFile, writeFile } from "./helpers.ts";
+import { fixtureRepo, git, removeFile, writeFile } from "./helpers.ts";
 
 // baseFiles is a small project kept under web/ behind a solution-style
 // tsconfig, the layout that defeats a loader looking only at the root.
@@ -238,6 +238,28 @@ test("uses of a changed symbol are callers once per declaration, and type uses a
       ["Store.insert", "web/src/store.ts:Store.insert", "web/src/money.ts:Money"],
       ["total", "web/src/store.ts:total", "web/src/money.ts:Money"],
     ],
+  );
+});
+
+// A test that calls a changed function and also one of its callers reaches the
+// change both directly and at the second hop. It used to ship twice under the
+// test role, once plain and once with hop 2, the same body both times.
+test("a test reaching the change directly is not repeated at the second hop", (t) => {
+  const env = run(t, (dir) => {
+    writeFile(dir, "web/src/bill.ts", 'import { total } from "./store";\n\nexport function bill(c: number): number {\n  return total(c);\n}\n');
+    writeFile(
+      dir,
+      "web/src/bill.test.ts",
+      'import { total } from "./store";\nimport { bill } from "./bill";\n\ntest("bill matches total", () => {\n  if (bill(1) !== total(1)) throw new Error("mismatch");\n});\n',
+    );
+    // Committed, so the test and the caller are context rather than change.
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "bill");
+    edit(dir, "web/src/store.ts", "export const total = (cents: Money): Money => cents;", "export const total = (cents: Money): Money => cents * 1;");
+  });
+  assert.deepEqual(
+    role(env, "test").map((e) => [e.symbol, e.details?.["hop"], e.details?.["covers"]]),
+    [["bill matches total", undefined, "web/src/store.ts:total"]],
   );
 });
 

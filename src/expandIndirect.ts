@@ -116,9 +116,13 @@ function addIndirectTestSites(b: Builder, sites: readonly UseSite[]): void {
   }
   const order: Group[] = [];
   const byKey = new Map<string, Group>();
+  // A test the direct walk already emitted is not sent again: it reaches the
+  // change directly, which says more than the second hop does, and the second
+  // copy is the same body.
+  const direct = new Set(b.exps.filter((e) => e.role === "test").map((e) => e.scope));
   for (const s of sites) {
     const encl = b.enclosingAt(s.rel, s.line);
-    if (!encl || b.decls.some((c) => c.key === encl.key)) {
+    if (!encl || b.decls.some((c) => c.key === encl.key) || direct.has(encl.scope)) {
       continue;
     }
     let g = byKey.get(encl.key);
