@@ -1,0 +1,8 @@
+# tsrefactor resolves this repository's own changes. Needs `tsrefactor` on
+# PATH (`make install`); without it redline reports the provider as absent and
+# reviews without it.
+context:
+  - name: tsrefactor
+    command: tsrefactor
+    args: ["context", "--changed", "{{base}}", "--json"]
+    scope: ["**/*.ts", "**/*.tsx"]
