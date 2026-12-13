@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- A type that only gains or edits properties (an interface or a type literal) no longer brings
+  every function that merely names it as a caller or test. The uses walk follows the changed
+  properties instead, named `Type.member` in `calls` and `covers`; a changed header, an
+  `extends` clause, a method signature or a removed line keeps the old behaviour.
 - Redline reviews include the stated intent, evidence, confirmations and unknowns again.
 
 ### Fixed

@@ -6,7 +6,7 @@
 // text. Name matching would also find `total` in an unrelated module, and a
 // reviewer who is shown one wrong call site stops trusting all of them.
 
-import { Node, SyntaxKind } from "ts-morph";
+import { Node, SyntaxKind, type PropertySignature } from "ts-morph";
 
 import { errorMessage, sortedUnique, type Builder } from "./builder.ts";
 import { isTestPath } from "./classify.ts";
@@ -245,7 +245,7 @@ export function collectUsesOf(
 ): UseSite[] {
   const seen = new Set<string>();
   const out: UseSite[] = [];
-  for (const d of targets) {
+  for (const d of targets.flatMap((t) => walkTargets(b, t))) {
     if (d.kind === "describe" || d.kind === "test" || !Node.isReferenceFindable(d.nameNode)) {
       continue;
     }
@@ -283,6 +283,82 @@ export function collectUsesOf(
     }
   }
   return out.sort((a, c) => compareStrings(sortKey(a), sortKey(c)));
+}
+
+// walkTargets is what the uses walk resolves references of for one changed
+// declaration: the declaration itself, or, for a type that only gained or
+// edited properties, those properties.
+//
+// Every mention of an interface most components import is a use of the
+// interface, and none of them reads a field that was just added. Following the
+// property finds the code that can be affected by it.
+function walkTargets(b: Builder, d: Decl): Decl[] {
+  const members = changedMembers(b, d);
+  if (members === undefined) {
+    return [d];
+  }
+  return members.map((m) => {
+    const name = m.getName();
+    const nameNode = m.getNameNode();
+    return {
+      ...d,
+      symbol: `${d.symbol}.${name}`,
+      scope: `${d.scope}.${name}`,
+      kind: "property",
+      container: d.symbol,
+      key: `${d.rel}:${nameNode.getStart()}`,
+      node: m,
+      nameNode,
+    };
+  });
+}
+
+// changedMembers returns the properties a "members only" change touched, or
+// undefined when the change is anything else. Members only means an interface
+// or a type literal whose changed lines all sit on property lines: not the
+// header, an extends clause, a method or index signature, or a removed line.
+// A property that changed only in white space is not a changed property.
+function changedMembers(b: Builder, d: Decl): PropertySignature[] | undefined {
+  const content = b.content.get(d.rel);
+  const ranges = b.ranges.get(d.rel);
+  if (!content || !ranges || d.changed === 0) {
+    return undefined;
+  }
+  let members: Node[];
+  const literal = Node.isTypeAliasDeclaration(d.node) ? d.node.getTypeNode() : undefined;
+  if (Node.isInterfaceDeclaration(d.node)) {
+    members = d.node.getMembers();
+  } else if (Node.isTypeLiteral(literal)) {
+    members = literal.getMembers();
+  } else {
+    return undefined;
+  }
+  const spans = members.map((m) => ({ m, start: m.getStartLineNumber(true), end: m.getEndLineNumber() }));
+  const inProperty = (line: number): boolean =>
+    spans.some((s) => Node.isPropertySignature(s.m) && s.start <= line && line <= s.end);
+  const overlaps = (r: { start: number; end: number }, lo: number, hi: number): boolean => r.start <= hi && lo <= r.end;
+
+  // A removal anywhere in the declaration is a change to what it offers.
+  if (
+    content.removed.some((r) => overlaps(r, d.start, d.end)) ||
+    content.deletedAfter.some((at) => d.start <= at && at < d.end)
+  ) {
+    return undefined;
+  }
+  for (const r of ranges) {
+    for (let line = Math.max(r.start, d.start); line <= Math.min(r.end, d.end); line++) {
+      if (!inProperty(line)) {
+        return undefined;
+      }
+    }
+  }
+  const changed: PropertySignature[] = [];
+  for (const s of spans) {
+    if (Node.isPropertySignature(s.m) && content.added.some((r) => overlaps(r, s.start, s.end))) {
+      changed.push(s.m);
+    }
+  }
+  return changed;
 }
 
 // sortKey orders a use site by where it sits, padded so the string compares in

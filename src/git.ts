@@ -149,6 +149,45 @@ export function hunkRanges(repo: string, base: string, path: string): LineRange[
   return mergeRanges(ranges);
 }
 
+// ContentChange is what the diff does to a file once white space is ignored.
+// added are the working-tree lines a hunk adds or rewrites; removed are the
+// spans where a hunk deletes more than it adds, and deletedAfter the lines a
+// pure deletion sits directly after. A property that changed only in white
+// space appears in none of them.
+export interface ContentChange {
+  added: LineRange[];
+  removed: LineRange[];
+  deletedAfter: number[];
+}
+
+// contentChange reads the diff of path with white space ignored.
+export function contentChange(repo: string, base: string, path: string): ContentChange {
+  const out = gitOutput(repo, "diff", "-U0", "--no-color", "--ignore-all-space", base, "--", path);
+  const change: ContentChange = { added: [], removed: [], deletedAfter: [] };
+  for (const line of out.split("\n")) {
+    if (!line.startsWith("@@")) {
+      continue;
+    }
+    const m = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    if (!m) {
+      continue;
+    }
+    const oldCount = m[1] === undefined ? 1 : Number(m[1]);
+    const start = Number(m[2]);
+    const newCount = m[3] === undefined ? 1 : Number(m[3]);
+    if (newCount === 0) {
+      change.deletedAfter.push(start);
+      continue;
+    }
+    const r = { start, end: start + newCount - 1 };
+    change.added.push(r);
+    if (oldCount > newCount) {
+      change.removed.push(r);
+    }
+  }
+  return change;
+}
+
 // parseHunkHeader reads the "+start,count" half of a unified diff hunk header.
 export function parseHunkHeader(line: string): LineRange | undefined {
   const i = line.indexOf("+");
