@@ -167,3 +167,8 @@ test("removing a property keeps the type's own uses", (t) => {
   const env = run(t, [["src/user.ts", "  age: number;\n", ""]]);
   assert.ok(ofRole(env, "caller").some((e) => e.symbol === "describeUser"));
 });
+
+test("renaming a property keeps the type's own uses", (t) => {
+  const env = run(t, [["src/user.ts", "  age: number;", "  years: number;"]]);
+  assert.ok(ofRole(env, "caller").some((e) => e.symbol === "describeUser"));
+});

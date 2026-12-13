@@ -160,14 +160,44 @@ export interface ContentChange {
   deletedAfter: number[];
 }
 
-// contentChange reads the diff of path with white space ignored.
+// recordName notes the property a "-" or "+" diff line declares, if any.
+function recordName(line: string, hunk: { oldNames: Set<string>; newNames: Set<string> }): void {
+  if (!line.startsWith("-") && !line.startsWith("+")) {
+    return;
+  }
+  const n = /^.\s*(?:readonly\s+)?([\w$]+|"[^"]*"|'[^']*')\??\s*:/.exec(line)?.[1];
+  if (n !== undefined) {
+    (line.startsWith("-") ? hunk.oldNames : hunk.newNames).add(n);
+  }
+}
+
+// contentChange reads the diff of path with white space ignored. A hunk that
+// renames a property counts as a removal even though its line count is level:
+// the old name is gone.
 export function contentChange(repo: string, base: string, path: string): ContentChange {
   const out = gitOutput(repo, "diff", "-U0", "--no-color", "--ignore-all-space", base, "--", path);
   const change: ContentChange = { added: [], removed: [], deletedAfter: [] };
+  let hunk: { r: LineRange; oldCount: number; oldNames: Set<string>; newNames: Set<string> } | undefined;
+  const close = (): void => {
+    if (!hunk) {
+      return;
+    }
+    const newNames = hunk.newNames;
+    const gone = [...hunk.oldNames].some((n) => !newNames.has(n));
+    change.added.push(hunk.r);
+    if (hunk.oldCount > hunk.r.end - hunk.r.start + 1 || gone) {
+      change.removed.push(hunk.r);
+    }
+    hunk = undefined;
+  };
   for (const line of out.split("\n")) {
     if (!line.startsWith("@@")) {
+      if (hunk) {
+        recordName(line, hunk);
+      }
       continue;
     }
+    close();
     const m = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (!m) {
       continue;
@@ -179,12 +209,9 @@ export function contentChange(repo: string, base: string, path: string): Content
       change.deletedAfter.push(start);
       continue;
     }
-    const r = { start, end: start + newCount - 1 };
-    change.added.push(r);
-    if (oldCount > newCount) {
-      change.removed.push(r);
-    }
+    hunk = { r: { start, end: start + newCount - 1 }, oldCount, oldNames: new Set(), newNames: new Set() };
   }
+  close();
   return change;
 }
 
