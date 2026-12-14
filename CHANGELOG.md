@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1]
+
+### Added
+- A release workflow: a `v*` tag packs the tool (`tsrefactor-<version>.tgz`) and attaches it to the release with a `checksums.txt`, so Sandbox Studio can install it from the release.
+
 ### Changed
 - A type that only gains or edits properties (an interface or a type literal) no longer brings
   every function that merely names it as a caller or test. The uses walk follows the changed
