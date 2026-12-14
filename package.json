@@ -1,6 +1,6 @@
 {
   "name": "tsrefactor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeScript context provider for redline: the context envelope for a change",
   "license": "MIT",
   "private": true,
