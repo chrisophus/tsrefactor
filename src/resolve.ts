@@ -4,7 +4,7 @@
 import { errorMessage, sortedUnique, type Builder } from "./builder.ts";
 import { countChanged, declCompare, selectedBy } from "./decls.ts";
 import type { File } from "./envelope.ts";
-import { hunkRanges, isDeleted, type Change, type LineRange } from "./git.ts";
+import { contentChange, hunkRanges, isDeleted, type Change, type LineRange } from "./git.ts";
 import { loadProject } from "./project.ts";
 
 // tsSourceRe matches the files this provider resolves symbols in. JavaScript
@@ -37,6 +37,12 @@ export function resolveChanges(b: Builder, changes: readonly Change[]): void {
     }
     if (ranges.length === 0) {
       ranges = b.wholeFileRange(f.path);
+    } else {
+      try {
+        b.content.set(f.path, contentChange(b.repo, b.base, f.path));
+      } catch (err) {
+        b.notes.push(`no white-space-insensitive diff for ${f.path}: ${errorMessage(err)}`);
+      }
     }
     b.ranges.set(f.path, ranges);
     resolveFile(b, f, ranges);

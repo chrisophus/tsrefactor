@@ -51,6 +51,13 @@ tsrefactor context --changed <ref> [--in <path>] [--json]
 - `--history-spans <n>`: how many spans of one file get their own history
   (default 3).
 
+A change that only adds or edits properties of an interface or a type literal is expanded by those
+properties, not by the type: the caller and test roles carry the code that accesses, names as a
+literal key, or destructures a changed property, and `details.calls` / `details.covers` name it as
+`Type.member`. A property that is new has no uses outside the change, so it brings none, and one
+that changed only in white space is not a changed property. Any other change to the declaration (its
+header line, what it extends, a method or index signature, a removed line) keeps every use of the type.
+
 One thing is found by reading names rather than by resolving symbols, and it is
 deliberately not an expansion. When a change edits a cache key -- a `queryKey`
 property, or a variable named for one -- the envelope carries a **note** naming

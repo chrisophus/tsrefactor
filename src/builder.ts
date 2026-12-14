@@ -8,7 +8,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import type { Project, SourceFile } from "ts-morph";
 
 import { compareStrings, type Expansion, type File } from "./envelope.ts";
-import type { LineRange } from "./git.ts";
+import type { ContentChange, LineRange } from "./git.ts";
 import { declsIn, functionKinds, type Decl } from "./decls.ts";
 
 // defaultHistoryRevisions is how far back the history role reads per span when
@@ -28,6 +28,9 @@ export class Builder {
   notes: string[] = [];
   decls: Decl[] = [];
   ranges = new Map<string, LineRange[]>();
+  // content is the same diff with white space ignored, per file. A file with
+  // no entry has no such view, and every changed line in it counts.
+  content = new Map<string, ContentChange>();
   project: Project | undefined;
 
   private readonly lines = new Map<string, string[]>();
